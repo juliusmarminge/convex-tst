@@ -4,28 +4,29 @@ import {
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
+  PaginationState,
   useReactTable,
 } from "@tanstack/react-table";
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
 import { useRef } from "react";
 
-const useStablePaginatedQuery = ((name, ...args) => {
-  const paginationResult = usePaginatedQuery(name, ...args);
-  const stored = useRef(paginationResult?.results); // ref objects are stable between rerenders
+/**
+ * Wrapper that keeps the previous page data around while loading more
+ */
+const useStablePaginatedQuery: typeof usePaginatedQuery = (query, ...args) => {
+  const paginationResult = usePaginatedQuery(query, ...args);
+  const stored = useRef(paginationResult?.results);
 
-  // result is only undefined while data is loading
-  // if a freshly loaded result is available, use the ref to store it
   if (paginationResult?.results !== undefined) {
     stored.current = paginationResult?.results;
   }
 
-  // undefined on first load, stale data while loading, fresh data after loading
   return { ...paginationResult, results: stored.current };
-}) as typeof usePaginatedQuery;
+}
 
 export default function App() {
-  const [paginationState, setPaginationState] = useState({
+  const [paginationState, setPaginationState] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
   });
@@ -33,13 +34,16 @@ export default function App() {
   const seedCompanies = useMutation(api.myFunctions.seedCompanies);
   const listCompanies = useStablePaginatedQuery(
     api.myFunctions.listCompanies,
-    {},
-    { initialNumItems: paginationState.pageSize * 2 }, // Load 2 pages
+    {
+      sortOrder: "asc",
+    },
+    { initialNumItems: paginationState.pageSize * 2 }, // Load 2 pages initially
   );
   const companyCount = useQuery(api.myFunctions.companyCount);
 
   const table = useReactTable({
     data: listCompanies.results ?? [],
+    getRowId: (row) => row._id,
     rowCount: companyCount ?? listCompanies.results.length ?? 0,
     columns: [
       {
@@ -160,16 +164,19 @@ export default function App() {
 
       <footer className="sticky bottom-0 z-10 bg-light dark:bg-dark p-4 border-t-2 border-slate-200 dark:border-slate-800">
         <span className="text-sm text-gray-500">Debug</span>
-        <pre>{JSON.stringify({
-          paginationState,
-          "listCompanies.length": listCompanies.results.length,
-          "companyCount": companyCount,
-          "table.rowCount": table.getRowCount(),
-          "table.pageCount": table.getPageCount(),
-          "table.pageIndex": table.getState().pagination.pageIndex,
-          "table.pageSize": table.getState().pagination.pageSize,
-          "table.canPreviousPage": table.getCanPreviousPage(),
-        }, null, 2)}</pre>
+        <pre>
+          {JSON.stringify({
+            paginationState,
+            "listCompanies.length": listCompanies.results.length,
+            "companyCount": companyCount,
+            "table.rowCount": table.getRowCount(),
+            "table.pageCount": table.getPageCount(),
+            "table.pageIndex": table.getState().pagination.pageIndex,
+            "table.pageSize": table.getState().pagination.pageSize,
+            "table.canPreviousPage": table.getCanPreviousPage(),
+            "table.canNextPage": table.getCanNextPage(),
+          }, null, 2)}
+        </pre>
       </footer>
     </>
   );
