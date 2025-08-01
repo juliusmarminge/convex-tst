@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import * as ENumber from "effect/Number"
 import {
   flexRender,
   getCoreRowModel,
@@ -67,19 +68,27 @@ export default function App() {
           ? updaterOrValue(paginationState)
           : updaterOrValue;
 
-      if (newPaginationState.pageIndex > paginationState.pageIndex) {
-        console.log("Loading more rows");
-        listCompanies.loadMore(newPaginationState.pageSize);
-      }
+            // Load more items from the server if needed. Try load 1 page in advance so that the next page is already loaded when the user clicks next.
+            const itemsLoaded = listCompanies.results.length ?? 0;
+            const itemsRequired =
+              (newPaginationState.pageIndex + 1) * newPaginationState.pageSize;
+            const itemsToLoad = ENumber.clamp(itemsRequired - itemsLoaded + newPaginationState.pageSize, {
+              minimum: 0,
+              maximum: companyCount ?? 0,
+            });
+            if (itemsToLoad > 0) {
+              listCompanies.loadMore(itemsToLoad);
+            }
 
-      console.log("New pagination state:", newPaginationState);
       setPaginationState(newPaginationState);
     },
+    autoResetPageIndex: false,
     state: {
       pagination: paginationState,
     },
   });
 
+  const rows = table.getRowModel().rows;
 
   return (
     <>
@@ -114,18 +123,28 @@ export default function App() {
               ))}
             </thead>
             <tbody>
-              {listCompanies.status === "LoadingFirstPage" && (
-                <tr className="h-64">
+              {rows.length === 0 && listCompanies.status === "LoadingFirstPage" && (
+                <tr className="h-80">
                   <td
                     colSpan={table.getAllColumns().length}
                     className="text-center"
                   >
-                    Loading...
+                    Loading first page...
                   </td>
                 </tr>
               )}
-              {table.getRowModel().rows.map((row) => (
-                <tr key={row.id}>
+              {rows.length === 0 && listCompanies.status === "LoadingMore" && (
+                <tr className="h-80">
+                  <td
+                    colSpan={table.getAllColumns().length}
+                    className="text-center"
+                  >
+                    Loading more...
+                  </td>
+                </tr>
+              )}
+              {rows.map((row) => (
+                <tr key={row.id} className="h-8">
                   {row.getVisibleCells().map((cell) => (
                     <td key={cell.id}>
                       {flexRender(
@@ -138,7 +157,6 @@ export default function App() {
               ))}
             </tbody>
           </table>
-          {listCompanies.results.length > 0 && (
             <div className="flex items-center gap-2">
               <button
                 className="bg-blue-500 text-white px-4 py-2 rounded-md disabled:bg-gray-300 disabled:text-gray-500"
@@ -158,7 +176,6 @@ export default function App() {
                 Next
               </button>
             </div>
-          )}
         </div>
       </main>
 
