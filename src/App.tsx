@@ -68,6 +68,7 @@ export default function App() {
         listCompanies.loadMore(newPaginationState.pageSize);
       }
 
+      console.log("New pagination state:", newPaginationState);
       setPaginationState(newPaginationState);
     },
     state: {
@@ -75,17 +76,13 @@ export default function App() {
     },
   });
 
-  console.log("Pagination State is:", paginationState);
-  console.log("Table has", listCompanies.results.length, "rows out of", companyCount);
 
   return (
     <>
       <header className="sticky top-0 z-10 bg-light dark:bg-dark p-4 border-b-2 border-slate-200 dark:border-slate-800">
-        Convex + React
+        Convex + Tanstack Table
       </header>
       <main className="p-8 flex flex-col gap-16">
-        <div className="flex flex-col gap-4"></div>
-        <h1 className="text-4xl font-bold text-center">Convex + React</h1>
         <div className="flex flex-col gap-4">
           <button
             className="bg-blue-500 text-white px-4 py-2 rounded-md disabled:bg-gray-300 disabled:text-gray-500"
@@ -160,6 +157,20 @@ export default function App() {
           )}
         </div>
       </main>
+
+      <footer className="sticky bottom-0 z-10 bg-light dark:bg-dark p-4 border-t-2 border-slate-200 dark:border-slate-800">
+        <span className="text-sm text-gray-500">Debug</span>
+        <pre>{JSON.stringify({
+          paginationState,
+          "listCompanies.length": listCompanies.results.length,
+          "companyCount": companyCount,
+          "table.rowCount": table.getRowCount(),
+          "table.pageCount": table.getPageCount(),
+          "table.pageIndex": table.getState().pagination.pageIndex,
+          "table.pageSize": table.getState().pagination.pageSize,
+          "table.canPreviousPage": table.getCanPreviousPage(),
+        }, null, 2)}</pre>
+      </footer>
     </>
   );
 }
